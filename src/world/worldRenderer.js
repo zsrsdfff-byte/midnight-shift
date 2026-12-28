@@ -101,7 +101,7 @@ export class WorldRenderer {
       const wy = (sy - this.offsetY) / this.scale;
 
       const scene = SCENES[this.gameState.scene];
-      const hitR = window.innerWidth <= 768 ? 38 : 28;
+      const hitR = window.innerWidth <= 768 || window.innerHeight <= 520 ? 38 : 28;
       for (const h of scene.interactables) {
         if (h.id === 'er_bed_2' && !this.clinicalEngine.beds[1].arrived) continue;
         if (h.id === 'street_heimlich' && !this.isStreetHeimlichActive()) continue;
@@ -138,11 +138,11 @@ export class WorldRenderer {
     this.ctx.imageSmoothingEnabled = false;
 
     const hudEl = document.getElementById('top-hud');
-    const isNarrow = vw <= 960;
+    const isNarrow = vw <= 960 || vh <= 520;
     const hudH = hudEl && !hudEl.classList.contains('hidden') ? hudEl.offsetHeight : 0;
-    const topReserve = hudH > 0 ? hudH + 6 : isNarrow ? 76 : 56;
-    const bottomReserve = isNarrow ? 8 : 34;
-    const padX = vw <= 640 ? 6 : 24;
+    const topReserve = hudH > 0 ? hudH + 4 : isNarrow ? 42 : 56;
+    const bottomReserve = isNarrow ? 6 : 34;
+    const padX = vw <= 640 || vh <= 520 ? 6 : 24;
     const availW = Math.max(240, vw - padX);
     const availH = Math.max(140, vh - topReserve - bottomReserve);
     this.scale = Math.max(0.85, Math.min(availW / VIEW_W, availH / VIEW_H));
