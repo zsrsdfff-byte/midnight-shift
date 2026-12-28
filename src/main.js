@@ -7,7 +7,7 @@ import { DIALOGUES } from './data/dialogues.js';
 import { RANDOM_EVENTS } from './data/events.js';
 import { sound } from './engine/audio.js';
 
-// 《白大褂与霓虹街》v0.6 完整 7 天周排班循环 + 住院医技能树 + 四大盲盒急症主控入口
+// 《夜班零点》Midnight Shift v1.5 完整 7 天周排班循环 + 住院医技能树 + 8 大盲盒急症主控入口
 const gameState = new GameState();
 const clinicalEngine = new ClinicalEngine(gameState);
 

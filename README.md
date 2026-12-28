@@ -1,4 +1,4 @@
-# 《白大褂与霓虹街》White Coat & Neon (v1.5)
+# 《夜班零点》Midnight Shift (v1.5)
 
 一款融合**硬核三甲临床推理**与**深夜都市人间烟火**的 2D 双精度像素风医疗 RPG（零构建纯前端 ES Modules + HTML5 Canvas 2D + Web Audio 实时合成音景）。
 
