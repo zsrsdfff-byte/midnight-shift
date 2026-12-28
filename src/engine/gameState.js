@@ -1,5 +1,6 @@
 // v0.6 全局游戏状态：完整 7 天周排班循环 + 住院医临床技能树 + 经验值 + 无尽下周循环 + 本地自动存档
 const SAVE_KEY = 'white_coat_neon_save_v06';
+const TUTORIAL_KEY = 'midnight_shift_tutorial_done_v1';
 
 export class GameState {
   constructor() {
@@ -141,9 +142,26 @@ export class GameState {
   clearSave() {
     try {
       localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(TUTORIAL_KEY);
       return true;
     } catch {
       return false;
+    }
+  }
+
+  hasCompletedTutorial() {
+    try {
+      return localStorage.getItem(TUTORIAL_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  markTutorialCompleted() {
+    try {
+      localStorage.setItem(TUTORIAL_KEY, '1');
+    } catch {
+      // ignore storage failure
     }
   }
 
@@ -201,6 +219,7 @@ export class GameState {
   getDayBadge() {
     const wk = this.week > 1 ? `W${this.week} · ` : '';
     const map = {
+      tutorial: { text: '岗前新手教程 · 模拟演练', cls: 'rest-day' },
       er_shift: { text: `${wk}DAY 1 · 急诊夜班 A`, cls: '' },
       day2_rest: { text: `${wk}DAY 2 · 夜班补休`, cls: 'rest-day' },
       day3_clinic: { text: `${wk}DAY 3 · 综合门诊`, cls: 'ward-day' },
@@ -223,6 +242,9 @@ export class GameState {
   }
 
   getObjectiveText() {
+    if (this.phase === 'tutorial') {
+      return '新手教程：点击【1号模拟演练床】按高亮步骤体验完整抢救';
+    }
     if (this.phase === 'er_shift') {
       return !this.flags.day1Outcome ? '急诊夜班 A：双床盲盒分诊抢救' : '夜班结束，走【急诊出口】下班';
     }

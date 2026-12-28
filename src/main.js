@@ -274,6 +274,30 @@ function handleWorldInteract(hotspotId) {
   }
 }
 
+function startTutorial(skipIntro = false) {
+  document.getElementById('title-screen').classList.add('hidden');
+  gameState.reset();
+  gameState.started = true;
+  gameState.day = 1;
+  gameState.phase = 'tutorial';
+  gameState.timeOfDay = 'night';
+  gameState.clockText = '21:50';
+  clinicalEngine.startShift('tutorial');
+  worldRenderer.setScene('er');
+  syncSceneAmbience();
+  ui.refreshHUD();
+  ui.updateTutorialGuides();
+
+  if (!skipIntro) {
+    ui.startDialogue(DIALOGUES.tutorial_intro, () => {
+      ui.updateTutorialGuides();
+      ui.showToast('新手教程第 1 步：点击【1 号抢救床】（或走近按 E）接诊模拟演练患者！', 'info');
+    });
+  } else {
+    ui.showToast('重新开始新手教程：请点击【1 号抢救床】开始演练！', 'info');
+  }
+}
+
 function startERShift(shiftKey = 'day1', skipIntro = false) {
   const isDay1 = shiftKey === 'day1';
   const isCampaign = shiftKey === 'day1' || shiftKey === 'day4';
@@ -294,6 +318,7 @@ function startERShift(shiftKey = 'day1', skipIntro = false) {
   worldRenderer.setScene('er');
   syncSceneAmbience();
   ui.refreshHUD();
+  ui.updateTutorialGuides();
 
   if (shiftKey === 'dissection') {
     ui.showToast('⚠ 红线挑战开启！双床均为剧烈胸痛：请靠【双侧血压 + 听诊 + ECG】辨别哪床是主动脉夹层（严禁抗凝）！', 'danger');
@@ -320,6 +345,51 @@ function startERShift(shiftKey = 'day1', skipIntro = false) {
 function handleERShiftAllResolved() {
   ui.closeERModal();
   const sk = clinicalEngine.shiftKey;
+
+  // 岗前新手教程完成：明确询问是否重新来一遍，或正式开始主线七日值班！
+  if (sk === 'tutorial') {
+    ui.updateTutorialGuides();
+    sound.playWarmChord();
+    ui.showOutcomeModal({
+      badge: '岗前新手教程 · 演练通关',
+      badgeClass: 'warm',
+      title: '太棒了！你已跑通《夜班零点》核心急诊流程',
+      subtitle:
+        '你刚刚亲手完成了【走动交互 → 床旁查体听诊 → 自主签章定诊 → 肌注肾上腺素 → 留观结案】全流程。请问是否想再重新练一遍新手教程，还是直接正式开始主线七日值班？',
+      metrics: [
+        { label: '岗前模拟演练', value: '顺利通关' },
+        { label: '核心临床流程', value: '5 / 5 掌握' },
+        { label: '主线内容预告', value: '双床急诊·门诊·病房·街区' },
+      ],
+      notesHtml: `
+        <p><b>正式主线七日值班小贴士：</b></p>
+        <p>• <b>双床并发分诊</b>：正式夜班随时会有 2 号床新入患者，注意通过顶栏切床照看；打开病历时自动开启 15% 临床专注减速。</p>
+        <p>• <b>严防跨病种红线</b>：先查体再开药（例如：主动脉夹层严禁按心梗抗凝、疑似脑卒中必先测指尖血糖与头颅 CT）。</p>
+        <p>• <b>脱下白大褂的烟火</b>：下夜班后可全天补休，去面馆、咖啡馆、烧烤摊解压，并迎来门诊侦探与病房查房！</p>
+      `,
+      actions: [
+        {
+          label: '已掌握基础玩法 · 正式开始主线七日值班',
+          cls: 'btn-primary',
+          onClick: () => {
+            gameState.markTutorialCompleted();
+            gameState.reset();
+            gameState.started = true;
+            startERShift('day1', false);
+          },
+        },
+        {
+          label: '还想再熟悉一下 · 重新来一遍新手教程',
+          cls: 'btn-warm',
+          onClick: () => {
+            startTutorial(true);
+          },
+        },
+      ],
+    });
+    return;
+  }
+
   const isDay1 = sk === 'day1';
   const isStandalone = ['dissection', 'random', 'pneumo_dka', 'endstage'].includes(sk);
   const b1 = clinicalEngine.beds[0].outcome;
@@ -785,6 +855,20 @@ function continueSavedGame() {
 ui = new UIManager(gameState, clinicalEngine, monitorRenderer, {
   onStartGame: () => {
     document.getElementById('title-screen').classList.add('hidden');
+    if (!gameState.hasCompletedTutorial()) {
+      startTutorial(false);
+    } else {
+      gameState.reset();
+      gameState.started = true;
+      startERShift('day1', false);
+    }
+  },
+  onStartTutorial: () => {
+    startTutorial(false);
+  },
+  onSkipTutorial: () => {
+    gameState.markTutorialCompleted();
+    ui.closeERModal();
     gameState.reset();
     gameState.started = true;
     startERShift('day1', false);
@@ -887,15 +971,18 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// 支持 ?preview=clinic|ward|street|er|er_dissection|er_pneumo|er_endstage|event_zhou|journal 快速直达
+// 支持 ?preview=tutorial|clinic|ward|street|er|er_dissection|er_pneumo|er_endstage|event_zhou|journal 快速直达
 const previewScene = new URLSearchParams(window.location.search).get('preview');
 if (
   previewScene &&
-  ['er', 'er_dissection', 'er_pneumo', 'er_endstage', 'clinic', 'ward', 'street', 'event_zhou', 'journal'].includes(
+  ['tutorial', 'er', 'er_dissection', 'er_pneumo', 'er_endstage', 'clinic', 'ward', 'street', 'event_zhou', 'journal'].includes(
     previewScene
   )
 ) {
   document.getElementById('title-screen').classList.add('hidden');
+  if (previewScene === 'tutorial') {
+    startTutorial(true);
+  } else {
   gameState.reset();
   gameState.started = true;
   if (previewScene === 'clinic') {
@@ -932,6 +1019,7 @@ if (
     triggerRandomEventPool('street', 'ev_zhou_ulcer_arc');
   } else if (previewScene === 'journal') {
     ui.openJournalModal();
+  }
   }
 }
 

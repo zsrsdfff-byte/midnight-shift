@@ -623,7 +623,70 @@ export function getRandomERShift() {
   return [c1, c2];
 }
 
+// ==================== 岗前新手教程专用模拟病例（无死亡风险 · 手把手教学） ====================
+export const CASE_TUTORIAL_SIM = {
+  caseId: 'er_tutorial_sim_000',
+  bedIndex: 0,
+  bedNum: '01',
+  trueDiagnosisId: 'anaphylaxis',
+  isTutorialSim: true,
+  patient: {
+    name: '林晨（模拟演练）',
+    shortName: '模拟演练',
+    portraitId: 'su_er',
+    age: 24,
+    sex: '女',
+    occupation: '岗前临床教学模拟病例',
+    blindHeader: '主诉：误食花生酱后突发气促咽紧、皮肤瘙痒 10 分钟',
+    chiefComplaint:
+      '“大夫，我刚才吃外卖不小心吃到花生酱了……现在喉咙发紧喘不上气，脖子和胸口又烫又痒，头也发晕……”',
+  },
+  baselineVitals: {
+    hr: 124, sbp: 84, dbp: 52, spo2: 90, rr: 25, stability: 78,
+    consciousness: '【模拟演练】烦躁气促，请按高亮指引完成抢救',
+  },
+  deteriorationPerSec: { hr: 0.04, sbp: -0.04, spo2: -0.02, stability: -0.06 },
+  hasEcgReport: false,
+  bedsideExams: {
+    auscultation: {
+      icon: 'steth',
+      soundPattern: 'wheezing',
+      label: '听诊器·气道与双肺',
+      finding: '【教学线索 · 听诊异常】双肺满布高调哮鸣音、喉部闻及吸气性喉鸣（典型急性过敏引发的气道痉挛与喉头水肿！）。',
+      abnormal: true,
+      redlineClear: '新手教程：亲手听诊抓出哮鸣音关键体征',
+    },
+    pupil_skin: {
+      icon: 'light',
+      label: '瞳孔与皮肤视诊',
+      finding: '【教学线索 · 皮肤视诊】口唇轻微水肿，颈胸部大片隆起红斑风团（荨麻疹）——高度指向【严重过敏性休克】！',
+      abnormal: true,
+    },
+    bilateral_bp: {
+      icon: 'bp',
+      label: '测双侧上肢血压',
+      finding: '【教学线索 · 双侧血压】左右对称 84/52 mmHg（偏低休克血压，压差正常，排除主动脉夹层）。',
+      abnormal: true,
+    },
+    finger_glucose: {
+      icon: 'drop',
+      glucoseVal: '5.6',
+      label: '指尖快检血糖',
+      finding: '【教学线索 · 指尖血糖】5.6 mmol/L（正常范围，排除低血糖）。',
+      abnormal: false,
+    },
+  },
+  workupResults: {
+    u_history: { clue: '【现病史】既往明确花生重度过敏史，10 分钟前误食含花生酱拌面后突发喘憋皮疹。', abnormal: true },
+    u_ecg: { clue: '【12 导联 ECG】窦性心动过速，无 ST 段抬高（排除心梗）。', abnormal: false },
+    u_troponin: { clue: '【肌钙蛋白 cTnI】0.01 ng/mL（阴性正常）。', abnormal: false },
+    u_head_ct: { clue: '【头颅 CT】无异常。', abnormal: false },
+    u_cta: { clue: '【主动脉 CTA】无异常。', abnormal: false },
+  },
+};
+
 export const ER_SHIFT_PRESETS = {
+  tutorial: [CASE_TUTORIAL_SIM, CASE_ANAPHYLAXIS_SU],
   day1: [CASE_STEMI_CHEN, CASE_ANAPHYLAXIS_SU],
   day4: [CASE_STROKE_ZHAO, CASE_HYPOGLYCEMIA_ZHOU],
   dissection: [CASE_DISSECTION_LI, CASE_STEMI_BED2],

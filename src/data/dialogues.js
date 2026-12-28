@@ -1,4 +1,22 @@
 export const DIALOGUES = {
+  // 岗前新手教程开场（带教周二线 2 句简明迎新）
+  tutorial_intro: [
+    {
+      speaker: '周铭（二线主治）',
+      role: '急诊带教主治医师',
+      portrait: 'senior_zhou',
+      mood: 'warm',
+      text: '欢迎来市一院急诊报到！正式接手通宵大夜班前，我们先用 1 号床的【岗前模拟演练病例】把核心抢救流程跑通一遍。',
+    },
+    {
+      speaker: '周铭（二线主治）',
+      role: '急诊带教主治医师',
+      portrait: 'senior_zhou',
+      mood: 'warm',
+      text: '别紧张，模拟演练没有抢救失败惩罚——跟着屏幕上方高亮提示一步步操作，不到一分钟你就能完全上手！',
+    },
+  ],
+
   // Day 1 开场：双床并发预警
   day1_intro: [
     {

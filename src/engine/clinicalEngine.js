@@ -46,6 +46,10 @@ export class ClinicalEngine {
     return !!(this.gameState && this.gameState.skills && this.gameState.skills.includes(skillId));
   }
 
+  isTutorial() {
+    return this.shiftKey === 'tutorial';
+  }
+
   stabBoost(base) {
     return this.hasSkill('clinical_precision') ? Math.round(base * 1.25) : base;
   }
@@ -129,7 +133,7 @@ export class ClinicalEngine {
     const dt = rawDt * timeScale;
     this.elapsedSec += dt;
 
-    if (!this.beds[1].arrived && (this.beds[0].completedActions.size >= 2 || this.elapsedSec >= 15)) {
+    if (!this.isTutorial() && !this.beds[1].arrived && (this.beds[0].completedActions.size >= 2 || this.elapsedSec >= 15)) {
       this.triggerBed2Arrival();
     }
 
@@ -197,7 +201,7 @@ export class ClinicalEngine {
       bed.vitals.sbp = Math.min(196, Math.max(52, bed.vitals.sbp + rates.sbp * s * dt));
       bed.vitals.dbp = Math.min(114, Math.max(32, bed.vitals.dbp + rates.sbp * 0.55 * s * dt));
       bed.vitals.spo2 = Math.min(99, Math.max(74, bed.vitals.spo2 + rates.spo2 * s * dt));
-      bed.vitals.stability = Math.min(100, Math.max(0, bed.vitals.stability + rates.stability * s * dt));
+      bed.vitals.stability = Math.min(100, Math.max(this.isTutorial() ? 64 : 0, bed.vitals.stability + rates.stability * s * dt));
 
       const dx = bed.caseData.trueDiagnosisId;
       if (dx === 'stemi') {
@@ -320,6 +324,13 @@ export class ClinicalEngine {
   }
 
   checkAllBedsResolved() {
+    if (this.isTutorial()) {
+      if (this.beds[0].resolved) {
+        this.finished = true;
+        this.active = false;
+      }
+      return;
+    }
     if (this.beds[0].resolved && this.beds[1].arrived && this.beds[1].resolved) {
       this.finished = true;
       this.active = false;
@@ -403,6 +414,14 @@ export class ClinicalEngine {
       sound.playWarmChord();
       return { ok: true, msg: `诊断精准：【${dxObj.label}】！接下来请选用对因药物与正确转归！`, tone: 'success' };
     } else {
+      if (this.isTutorial()) {
+        sound.playClick('warn');
+        return {
+          ok: false,
+          msg: '周二线教学提示：再看一眼查到的【哮鸣音 + 红斑风团】，请点选【严重过敏性休克】！',
+          tone: 'warn',
+        };
+      }
       bed.vitals.stability = Math.max(8, bed.vitals.stability - 8);
       this.mistakes.push(`#${bed.caseData.bedNum} 误判诊断为【${dxObj ? dxObj.label : dxId}】，延误了抢救窗口`);
       bed.addLog(clock, `诊断偏差：【${dxObj ? dxObj.label : dxId}】与当前检查线索矛盾，请仔细核对血糖/ECG/CT 重新判断！`, 'bad');
@@ -426,6 +445,32 @@ export class ClinicalEngine {
     }
 
     const clock = this.formatClock();
+    if (this.isTutorial()) {
+      const blockedInTut = [
+        'drug_dapt',
+        'drug_esmolol',
+        'drug_epi_iv',
+        'drug_rtpa',
+        'drug_dextrose',
+        'drug_insulin_iv',
+        'drug_nitro',
+        'proc_thoracentesis',
+        'disp_pci',
+        'disp_cardiac_surg',
+        'disp_stroke_unit',
+        'disp_palliative',
+      ];
+      if (blockedInTut.includes(actionId)) {
+        sound.playClick('warn');
+        const tip =
+          actionId === 'drug_epi_iv'
+            ? '周二线及时拦住了你：模拟演练正是为了排雷！非心搏骤停严禁直接静推肾上腺素，请选【肌注肾上腺素（0.5mg IM）】！'
+            : actionId.startsWith('disp_')
+            ? '周二线提示：严重过敏性休克肌注缓解后，请点击【转急诊留观 / 康复出院】结案！'
+            : '周二线及时拦住了你：这位模拟患者是严重过敏性休克，不需要该药物/操作，请按高亮指引选择【肌注肾上腺素（0.5mg IM）】！';
+        return { ok: false, msg: tip, tone: 'warn' };
+      }
+    }
     const repeatable = ['u_senior', 'disp_pci', 'disp_stroke_unit', 'disp_observe', 'u_fluids'];
     if (bed.completedActions.has(actionId) && !repeatable.includes(actionId)) {
       return { ok: false, msg: '该项检查或用药已对当前患者执行过。', tone: 'warn' };
@@ -963,8 +1008,10 @@ export class ClinicalEngine {
       if (dx === 'anaphylaxis') {
         if (bed.lockedDiagnosisId !== 'anaphylaxis') missing.push('锁定【严重过敏性休克】诊断');
         if (!bed.completedActions.has('drug_epi_im')) missing.push('肾上腺素 0.5mg 肌注');
-        if (!bed.completedActions.has('u_oxygen')) missing.push('高流量面罩吸氧');
-        if (!bed.completedActions.has('u_fluids')) missing.push('建立通路+快速补液');
+        if (!this.isTutorial()) {
+          if (!bed.completedActions.has('u_oxygen')) missing.push('高流量面罩吸氧');
+          if (!bed.completedActions.has('u_fluids')) missing.push('建立通路+快速补液');
+        }
       } else if (dx === 'hypoglycemia') {
         if (bed.lockedDiagnosisId !== 'hypoglycemia') missing.push('锁定【重度低血糖昏迷】诊断');
         if (!bed.completedActions.has('u_glucose')) missing.push('床旁指尖血糖确诊');
@@ -989,7 +1036,15 @@ export class ClinicalEngine {
       bed.addLog(clock, `${bed.caseData.patient.shortName}已彻底脱险平稳，安全转入留观/专科病房监护！`, 'good');
       sound.playWarmChord();
       this.checkAllBedsResolved();
-      return { ok: true, msg: this.finished ? '两床抢救全部圆满结案！' : '该床已平稳转出！快切床照看另一位患者！', tone: 'success' };
+      return {
+        ok: true,
+        msg: this.isTutorial()
+          ? '岗前新手模拟演练顺利通关！'
+          : this.finished
+          ? '两床抢救全部圆满结案！'
+          : '该床已平稳转出！快切床照看另一位患者！',
+        tone: 'success',
+      };
     }
 
     if (actionId === 'disp_palliative') {

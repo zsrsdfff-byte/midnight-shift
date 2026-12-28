@@ -62,6 +62,15 @@
 
     <div id="toast-container"></div>
 
+    <!-- World-level Interactive Tutorial Banner (Only visible during Tutorial!) -->
+    <div id="tutorial-world-banner" class="tutorial-banner hidden">
+      <div class="tut-banner-main">
+        <span class="tut-pill">新手教程 · 1/5</span>
+        <span id="tutorial-world-text">点击【1 号抢救床】（或走近按 E / 空格），打开急诊病历工作站！</span>
+      </div>
+      <button id="btn-skip-tutorial-world" class="btn-paper-ghost btn-sm" style="color:#f5e6c8;border-color:#c4a472;">跳过教程 →</button>
+    </div>
+
     <!-- Editorial Poster Title Screen (No AI PPT centered box!) -->
     <section id="title-screen" class="overlay-screen">
       <div class="title-poster-shell">
@@ -86,6 +95,7 @@
             <button id="btn-start-game" class="btn-primary btn-lg">穿上白大褂 · 开始七日值班</button>
             <button id="btn-start-random" class="btn-warm btn-lg">随机夜班盲盒（8大急症池）</button>
             <button id="btn-start-dissection" class="btn-danger btn-lg">红线挑战 · 主动脉夹层 vs 心梗</button>
+            <button id="btn-start-tutorial" class="btn-paper-ghost btn-sm" style="color:#f5e6c8;border-color:#c4a472;">重温岗前新手教程（1分钟上手）</button>
             <button id="btn-reset-save" class="btn-paper-ghost btn-sm hidden" style="color:#d6c8b4;">清空本地存档</button>
           </div>
           <div class="title-note">支持浏览器本地存档 · 键鼠皆可畅玩 · 建议佩戴耳机体验动态场景音景</div>
@@ -106,6 +116,15 @@
             <button id="btn-er-handbook" class="btn-paper btn-sm">急诊鉴别速查卡</button>
             <button id="btn-er-close" class="btn-paper-ghost btn-sm">返回抢救室 [ESC]</button>
           </div>
+        </div>
+
+        <!-- Live Step-by-Step Interactive Tutorial Mentor Bar (Only visible in Tutorial mode!) -->
+        <div id="er-tutorial-banner" class="tutorial-er-banner hidden">
+          <div class="tut-banner-main">
+            <span class="tut-pill" id="er-tut-step-pill">教程 2/5</span>
+            <span id="er-tut-step-text">第一步：点击下方高亮的【听诊器·气道与双肺】亲手床旁查体！</span>
+          </div>
+          <button id="btn-skip-tutorial-er" class="btn-paper-ghost btn-sm" style="color:#f5e6c8;border-color:#c4a472;white-space:nowrap;">跳过 →</button>
         </div>
 
         <!-- Mobile Sticky Mini-Vitals & 3-Tab Switcher (Hidden on Desktop >960px) -->

@@ -121,6 +121,24 @@ export class UIManager {
       });
     }
 
+    const tutBtn = document.getElementById('btn-start-tutorial');
+    if (tutBtn) {
+      tutBtn.addEventListener('click', () => {
+        sound.playWarmChord();
+        if (this.cb.onStartTutorial) this.cb.onStartTutorial();
+      });
+    }
+
+    ['btn-skip-tutorial-world', 'btn-skip-tutorial-er'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('click', () => {
+          sound.playClick('good');
+          if (this.cb.onSkipTutorial) this.cb.onSkipTutorial();
+        });
+      }
+    });
+
     document.getElementById('btn-continue-save').addEventListener('click', () => {
       sound.playWarmChord();
       this.cb.onContinueSave();
@@ -376,6 +394,7 @@ export class UIManager {
     modal.querySelectorAll('[data-mobile-tab]').forEach((col) => {
       col.classList.toggle('mobile-tab-active', Number(col.dataset.mobileTab) === tabIdx);
     });
+    if (modalId === 'er-modal') this.updateTutorialGuides();
   }
 
   openERModal(bedIndex = null) {
@@ -392,6 +411,7 @@ export class UIManager {
 
   closeERModal() {
     document.getElementById('er-modal').classList.add('hidden');
+    this.updateTutorialGuides();
   }
 
   renderBedTabs() {
@@ -467,6 +487,7 @@ export class UIManager {
         const done = bed.completedExams.has(k);
         const btn = document.createElement('button');
         btn.className = `bedside-exam-btn ${done ? (ex.abnormal ? 'critical' : 'done') : ''}`;
+        btn.dataset.examKey = k;
         btn.innerHTML = `${done ? pxIcon('check') : pxIcon(ex.icon || 'steth')}<span>${ex.label}</span>`;
         btn.disabled = bed.resolved || done;
         btn.addEventListener('click', () => {
@@ -495,6 +516,7 @@ export class UIManager {
         const btn = document.createElement('button');
         const isLockedThis = locked === dx.id;
         btn.className = `er-dx-btn ${isLockedThis ? 'locked-correct' : ''}`;
+        btn.dataset.dxId = dx.id;
         btn.textContent = isLockedThis ? `✓ ${dx.label}` : dx.label;
         btn.disabled = bed.resolved || !!locked;
         btn.addEventListener('click', () => {
@@ -723,10 +745,11 @@ export class UIManager {
         : '临床专注减速 15%';
     }
 
-    // 30秒轻引导条：仅在首周首日 1 号床未结案时柔和提示三步临床流
+    // 30秒轻引导条：仅在非教程模式的首周首日 1 号床未结案时柔和提示三步临床流
     const onbBar = document.getElementById('er-onboarding-bar');
     if (onbBar) {
       const showOnb =
+        !this.engine.isTutorial() &&
         this.gameState.week === 1 &&
         this.gameState.day === 1 &&
         this.engine.activeBedIndex === 0 &&
@@ -744,7 +767,59 @@ export class UIManager {
       }
     }
 
+    this.updateTutorialGuides();
     this.renderBedTabs();
+  }
+
+  // ===== Live Interactive Tutorial Banner & Pulsing Target Highlighter =====
+  updateTutorialGuides() {
+    const worldBanner = document.getElementById('tutorial-world-banner');
+    const erBanner = document.getElementById('er-tutorial-banner');
+    document.querySelectorAll('.tut-highlight').forEach((el) => el.classList.remove('tut-highlight'));
+
+    const inTut = this.gameState.started && this.engine.isTutorial() && !this.engine.finished;
+    if (!inTut) {
+      if (worldBanner) worldBanner.classList.add('hidden');
+      if (erBanner) erBanner.classList.add('hidden');
+      return;
+    }
+
+    const erOpen = this.isERModalOpen();
+    if (worldBanner) worldBanner.classList.toggle('hidden', erOpen);
+    if (erBanner) erBanner.classList.toggle('hidden', !erOpen);
+    if (!erOpen) return;
+
+    const bed = this.engine.getActiveBed();
+    const pill = document.getElementById('er-tut-step-pill');
+    const text = document.getElementById('er-tut-step-text');
+    const tab1 = document.querySelector('#er-mobile-tabs button[data-tab="1"]');
+    const tab2 = document.querySelector('#er-mobile-tabs button[data-tab="2"]');
+
+    if (bed.completedExams.size === 0) {
+      if (pill) pill.textContent = '教程 2/5 · 查体';
+      if (text) text.textContent = '点击下方高亮的【听诊器·气道与双肺】亲手查体，先听后判不盲开药！';
+      const el = document.querySelector('#er-bedside-exams .bedside-exam-btn[data-exam-key="auscultation"]');
+      if (el) el.classList.add('tut-highlight');
+      if (tab1 && !tab1.classList.contains('active')) tab1.classList.add('tut-highlight');
+    } else if (!bed.lockedDiagnosisId) {
+      if (pill) pill.textContent = '教程 3/5 · 定诊';
+      if (text) text.textContent = '听见哮鸣音且有过敏线索！点击高亮的【严重过敏性休克】自主签章锁定诊断！';
+      const el = document.querySelector('#er-dx-buttons .er-dx-btn[data-dx-id="anaphylaxis"]');
+      if (el) el.classList.add('tut-highlight');
+      if (tab1 && !tab1.classList.contains('active')) tab1.classList.add('tut-highlight');
+    } else if (!bed.completedActions.has('drug_epi_im')) {
+      if (pill) pill.textContent = '教程 4/5 · 用药';
+      if (text) text.textContent = '定诊精准！在【药柜·转归】点击高亮的【肌注肾上腺素（0.5mg IM）】对因抢救！';
+      const el = document.querySelector('#orders-container .order-btn[data-action-id="drug_epi_im"]');
+      if (el) el.classList.add('tut-highlight');
+      if (tab2 && !tab2.classList.contains('active')) tab2.classList.add('tut-highlight');
+    } else if (!bed.resolved) {
+      if (pill) pill.textContent = '教程 5/5 · 结案';
+      if (text) text.textContent = '血压血氧已回升！点击【药柜·转归】底部高亮的【转急诊留观 / 康复出院】完成演练！';
+      const el = document.querySelector('#orders-container .order-btn[data-action-id="disp_observe"]');
+      if (el) el.classList.add('tut-highlight');
+      if (tab2 && !tab2.classList.contains('active')) tab2.classList.add('tut-highlight');
+    }
   }
 
   // ===== Interactive Pixel Thoracentesis Landmark Mini-Game =====
