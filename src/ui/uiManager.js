@@ -140,6 +140,26 @@ export class UIManager {
       btn.addEventListener('click', () => this.handleThoracentesisSite(btn.dataset.site));
     });
 
+    // 移动端 3 标签页切换（急诊 / 门诊 / 病房）
+    document.querySelectorAll('.mobile-tab-bar').forEach((bar) => {
+      const modalId = bar.dataset.modal;
+      bar.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sound.playClick();
+          this.setMobileTab(modalId, Number(btn.dataset.tab));
+        });
+      });
+    });
+
+    const mobileCrisisJump = document.getElementById('btn-mobile-crisis-jump');
+    if (mobileCrisisJump) {
+      mobileCrisisJump.addEventListener('click', () => {
+        const bed = this.engine.getActiveBed();
+        if (bed.crisisState === 'defib_needed') this.startDefibMiniGame();
+        else if (bed.crisisState === 'cpr_needed') this.startCPRMiniGame();
+      });
+    }
+
     document.getElementById('btn-save-hud').addEventListener('click', () => {
       const ok = this.gameState.saveToStorage();
       sound.playClick('good');
@@ -345,11 +365,25 @@ export class UIManager {
     return !document.getElementById('er-modal').classList.contains('hidden');
   }
 
+  setMobileTab(modalId, tabIdx) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    modal.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+      const active = Number(btn.dataset.tab) === tabIdx;
+      btn.classList.toggle('active', active);
+      if (active) btn.classList.remove('has-new');
+    });
+    modal.querySelectorAll('[data-mobile-tab]').forEach((col) => {
+      col.classList.toggle('mobile-tab-active', Number(col.dataset.mobileTab) === tabIdx);
+    });
+  }
+
   openERModal(bedIndex = null) {
     if (bedIndex !== null) {
       this.engine.selectBed(bedIndex);
     }
     document.getElementById('er-modal').classList.remove('hidden');
+    this.setMobileTab('er-modal', 1);
     if (this.visuals) this.visuals.resetToPatientState(this.engine.getActiveBed());
     this.renderBedTabs();
     this.renderEROrders();
@@ -578,6 +612,23 @@ export class UIManager {
     document.getElementById('v-rr').textContent = isVF ? '0' : Math.round(v.rr);
     document.getElementById('v-conscious').textContent =
       bed.outcome === 'saved' ? '已安全转运/留观结案' : v.consciousness;
+
+    // 同步刷新手机端顶部迷你生命体征条与室颤快捷抢救键
+    const mvHr = document.getElementById('mv-hr');
+    if (mvHr) {
+      mvHr.textContent = isVF ? 'VF!' : Math.round(v.hr);
+      document.getElementById('mv-bp').textContent = isVF ? '--/--' : `${Math.round(v.sbp)}/${Math.round(v.dbp)}`;
+      document.getElementById('mv-spo2').textContent = `${Math.round(v.spo2)}%`;
+      document.getElementById('mv-stab').textContent = `${Math.round(v.stability)}%`;
+      const jumpBtn = document.getElementById('btn-mobile-crisis-jump');
+      if (jumpBtn) {
+        const showJump = !bed.resolved && (bed.crisisState === 'defib_needed' || bed.crisisState === 'cpr_needed');
+        jumpBtn.classList.toggle('hidden', !showJump);
+        if (showJump) {
+          jumpBtn.textContent = bed.crisisState === 'defib_needed' ? '⚡ 200J除颤!' : '💓 开始CPR!';
+        }
+      }
+    }
 
     const cards = document.querySelectorAll('.vital-card');
     cards[0].classList.toggle('abnormal', isVF || v.hr > 115);
@@ -968,6 +1019,7 @@ export class UIManager {
     document.getElementById('clinic-patient-title').textContent = `${c.name}（${c.sex}，${c.age}岁 · ${c.occupation}）`;
     document.getElementById('clinic-result-box').classList.add('hidden');
     document.getElementById('clinic-modal').classList.remove('hidden');
+    this.setMobileTab('clinic-modal', 1);
     renderClinicEvidenceVisual(
       document.getElementById('clinic-visual-canvas'),
       document.getElementById('clinic-visual-badge'),
@@ -1028,6 +1080,10 @@ export class UIManager {
             document.getElementById('clinic-visual-caption'),
             ev
           );
+          const magTabBtn = document.getElementById('clinic-tab-btn-0');
+          if (magTabBtn && !magTabBtn.classList.contains('active')) {
+            magTabBtn.classList.add('has-new');
+          }
           if (this.clinicSubmitted || inspected) {
             sound.playClick();
             return;
@@ -1218,6 +1274,7 @@ export class UIManager {
     document.getElementById('ward-portrait-slot').innerHTML = renderPortraitSVG(w.portraitId, 'relieved');
     document.getElementById('ward-result-box').classList.add('hidden');
     document.getElementById('ward-modal').classList.remove('hidden');
+    this.setMobileTab('ward-modal', 0);
 
     sound.playWarmChord();
     this.renderWardUI();

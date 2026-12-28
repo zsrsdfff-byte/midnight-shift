@@ -72,6 +72,7 @@ export class WorldRenderer {
 
   bindInputs() {
     window.addEventListener('resize', () => this.handleResize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.handleResize(), 120));
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
@@ -100,12 +101,13 @@ export class WorldRenderer {
       const wy = (sy - this.offsetY) / this.scale;
 
       const scene = SCENES[this.gameState.scene];
+      const hitR = window.innerWidth <= 768 ? 38 : 28;
       for (const h of scene.interactables) {
         if (h.id === 'er_bed_2' && !this.clinicalEngine.beds[1].arrived) continue;
         if (h.id === 'street_heimlich' && !this.isStreetHeimlichActive()) continue;
         if (
-          Math.hypot(wx - h.x, wy - h.y) <= 28 ||
-          Math.hypot(wx - h.promptX, wy - h.promptY) <= 26
+          Math.hypot(wx - h.x, wy - h.y) <= hitR ||
+          Math.hypot(wx - h.promptX, wy - h.promptY) <= hitR
         ) {
           const dist = Math.hypot(this.player.x - h.x, this.player.y - h.y);
           if (dist <= h.radius + 14) {
@@ -122,7 +124,7 @@ export class WorldRenderer {
 
   canControlWorld() {
     if (!this.gameState.started) return false;
-    const overlays = document.querySelectorAll('.modal-overlay:not(.hidden), #dialogue-box:not(.hidden)');
+    const overlays = document.querySelectorAll('.modal-backdrop:not(.hidden), #dialogue-overlay:not(.hidden)');
     return overlays.length === 0;
   }
 
@@ -135,11 +137,15 @@ export class WorldRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
 
-    const topReserve = 56;
-    const bottomReserve = 34;
-    const availW = vw - 24;
-    const availH = vh - topReserve - bottomReserve;
-    this.scale = Math.max(1, Math.min(availW / VIEW_W, availH / VIEW_H));
+    const hudEl = document.getElementById('top-hud');
+    const isNarrow = vw <= 960;
+    const hudH = hudEl && !hudEl.classList.contains('hidden') ? hudEl.offsetHeight : 0;
+    const topReserve = hudH > 0 ? hudH + 6 : isNarrow ? 76 : 56;
+    const bottomReserve = isNarrow ? 8 : 34;
+    const padX = vw <= 640 ? 6 : 24;
+    const availW = Math.max(240, vw - padX);
+    const availH = Math.max(140, vh - topReserve - bottomReserve);
+    this.scale = Math.max(0.85, Math.min(availW / VIEW_W, availH / VIEW_H));
     this.offsetX = Math.floor((vw - VIEW_W * this.scale) / 2);
     this.offsetY = Math.floor(topReserve + (availH - VIEW_H * this.scale) / 2);
   }
@@ -169,6 +175,7 @@ export class WorldRenderer {
     this.dusts = [];
     this.cameraX = Math.max(0, Math.min(s.width - VIEW_W, this.player.x - VIEW_W / 2));
     this.lastOverlaySignature = '';
+    setTimeout(() => this.handleResize(), 40);
   }
 
   update(dt) {

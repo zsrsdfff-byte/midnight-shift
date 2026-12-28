@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>夜班零点 · Midnight Shift</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -108,9 +108,23 @@
           </div>
         </div>
 
+        <!-- Mobile Sticky Mini-Vitals & 3-Tab Switcher (Hidden on Desktop >960px) -->
+        <div id="er-mobile-mini-vitals" class="mobile-mini-vitals">
+          <span class="mv-item hr">HR <b id="mv-hr">108</b></span>
+          <span class="mv-item bp">BP <b id="mv-bp">92/60</b></span>
+          <span class="mv-item spo2">O₂ <b id="mv-spo2">92%</b></span>
+          <span class="mv-item stab">稳 <b id="mv-stab">78%</b></span>
+          <button id="btn-mobile-crisis-jump" class="btn-danger btn-sm hidden">⚡ 立即抢救!</button>
+        </div>
+        <div id="er-mobile-tabs" class="mobile-tab-bar" data-modal="er-modal">
+          <button class="mobile-tab-btn" data-tab="0">监护·试剂</button>
+          <button class="mobile-tab-btn active" data-tab="1">查体·定诊</button>
+          <button class="mobile-tab-btn" data-tab="2">药柜·转归</button>
+        </div>
+
         <div class="er-body">
           <!-- Left: Physical Matte Bedside Monitor Hardware -->
-          <div class="er-col monitor-hardware">
+          <div class="er-col monitor-hardware" data-mobile-tab="0">
             <div class="hardware-head">
               <div class="hardware-brand">
                 <span class="led-dot"></span>
@@ -173,7 +187,7 @@
           </div>
 
           <!-- Center: Archival Paper EMR Chart + Patient Differential Diagnosis Stamp -->
-          <div class="er-col paper-sheet">
+          <div class="er-col paper-sheet mobile-tab-active" data-mobile-tab="1">
             <div class="paper-sec-head">
               <span id="er-patient-title" class="paper-patient-title">陈建国（男，54岁）· 主诉待查</span>
               <span class="emr-tag" id="emr-dx-status">诊断未锁定</span>
@@ -239,7 +253,7 @@
           </div>
 
           <!-- Right: Universal Shared Clinical Toolkit & Pharmacy (Same across ALL beds!) -->
-          <div class="er-col paper-sheet orders-col">
+          <div class="er-col paper-sheet orders-col" data-mobile-tab="2">
             <div class="paper-sec-head">
               <span>急诊通用临床工具箱与药柜</span>
               <span class="orders-hint">慎防跨病种误用</span>
@@ -328,8 +342,14 @@
           </div>
         </div>
 
+        <div id="clinic-mobile-tabs" class="mobile-tab-bar" data-modal="clinic-modal">
+          <button class="mobile-tab-btn" data-tab="0" id="clinic-tab-btn-0">患者·放大镜</button>
+          <button class="mobile-tab-btn active" data-tab="1">问诊·物证</button>
+          <button class="mobile-tab-btn" data-tab="2">定诊·处方章</button>
+        </div>
+
         <div class="clinic-body">
-          <div class="er-col paper-sheet">
+          <div class="er-col paper-sheet" data-mobile-tab="0">
             <div class="clinic-profile-card">
               <div id="clinic-portrait-slot" class="clinic-portrait"></div>
               <div class="clinic-trust-wrap">
@@ -358,7 +378,7 @@
             <div id="clinic-clues-list" class="clues-list" style="flex: 1; max-height: none;"></div>
           </div>
 
-          <div class="er-col paper-sheet">
+          <div class="er-col paper-sheet mobile-tab-active" data-mobile-tab="1">
             <div class="paper-sec-head">
               <span>桌面物证翻查与门诊问诊</span>
               <span class="emr-tag" id="clinic-progress-tag">已采集 0 条线索</span>
@@ -370,7 +390,7 @@
             <div id="clinic-questions-list" class="clinic-questions-list"></div>
           </div>
 
-          <div class="er-col paper-sheet">
+          <div class="er-col paper-sheet" data-mobile-tab="2">
             <div class="paper-sec-head">
               <span>鉴别诊断与手写处方签章</span>
               <span class="orders-hint">选诊断 + 勾处方 + 盖私章</span>
@@ -404,9 +424,15 @@
           </div>
         </div>
 
+        <div id="ward-mobile-tabs" class="mobile-tab-bar" data-modal="ward-modal">
+          <button class="mobile-tab-btn active" data-tab="0">恢复趋势</button>
+          <button class="mobile-tab-btn" data-tab="1">维持医嘱</button>
+          <button class="mobile-tab-btn" data-tab="2">医患抉择</button>
+        </div>
+
         <div class="clinic-body">
           <!-- Left: Hi-Bit Portrait + Post-Acute Recovery Trend Bars -->
-          <div class="er-col paper-sheet">
+          <div class="er-col paper-sheet mobile-tab-active" data-mobile-tab="0">
             <div class="clinic-profile-card">
               <div id="ward-portrait-slot" class="clinic-portrait"></div>
               <div class="clinic-trust-wrap">
@@ -419,7 +445,7 @@
           </div>
 
           <!-- Center: Post-Acute Maintenance Orders & Discharge Assessment -->
-          <div class="er-col paper-sheet">
+          <div class="er-col paper-sheet" data-mobile-tab="1">
             <div class="paper-sec-head">
               <span>住院阶段医嘱调整</span>
               <span class="orders-hint">慎防过早停药陷阱</span>
@@ -429,7 +455,7 @@
           </div>
 
           <!-- Right: Real Bedside Human Communication Dilemma & Stamp -->
-          <div class="er-col paper-sheet">
+          <div class="er-col paper-sheet" data-mobile-tab="2">
             <div class="paper-sec-head">
               <span>床旁医患沟通抉择</span>
               <span class="orders-hint">影响康复依从性与结局</span>
