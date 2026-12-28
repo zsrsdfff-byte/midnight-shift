@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>白大褂与霓虹街 · White Coat & Neon</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="world-canvas"></canvas>
+    <!-- Native High-DPI World Overlay Layer (Crisp Chinese room plaques, NPC tags & non-blocking prompts) -->
+    <div id="world-ui-layer"></div>
+    <!-- Subtle fatigue vignette when stress >= 75 -->
+    <div id="fatigue-vignette"></div>
+
+    <!-- Top Persistent HUD (Restrained Matte Espresso Bar) -->
+    <header id="top-hud" class="hidden">
+      <div class="hud-left">
+        <div class="day-badge" id="hud-day-badge">DAY 1 · 急诊夜班</div>
+        <div class="clock-box">
+          <span class="clock-dot" id="hud-clock-dot"></span>
+          <span id="hud-clock">22:15</span>
+        </div>
+        <div class="location-pill" id="hud-location">市一院 · 急诊抢救室</div>
+      </div>
+
+      <div class="hud-center">
+        <div class="objective-banner" id="hud-objective">
+          <span class="obj-label">日程</span>
+          <span id="hud-objective-text">双床盲盒分诊：接诊 1 号抢救床</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="stat-group" title="精力">
+          <span class="stat-label">精力</span>
+          <div class="stat-bar"><div class="stat-fill stamina" id="hud-stamina-bar" style="width: 86%"></div></div>
+          <span class="stat-val" id="hud-stamina-val">86</span>
+        </div>
+        <div class="stat-group" title="心理压力">
+          <span class="stat-label">压力</span>
+          <div class="stat-bar"><div class="stat-fill stress" id="hud-stress-bar" style="width: 22%"></div></div>
+          <span class="stat-val" id="hud-stress-val">22</span>
+        </div>
+        <div class="money-pill" id="hud-money">¥ 420</div>
+        <button class="icon-btn" id="btn-skills-hud" title="住院医临床技能树">技能 20XP</button>
+        <button class="icon-btn" id="btn-journal-hud" title="住院医执业手记">手记</button>
+        <button class="icon-btn" id="btn-save-hud" title="保存进度">存档</button>
+        <button class="icon-btn" id="btn-handbook-hud" title="临床速查手册">手册</button>
+        <button class="icon-btn" id="btn-bgm" title="开关场景音乐">♪</button>
+        <button class="icon-btn" id="btn-mute" title="开关全部声音">🔊</button>
+      </div>
+    </header>
+
+    <div id="controls-bar" class="hidden">
+      <span><kbd>WASD</kbd> / <kbd>方向键</kbd> 或 <b>点击地面</b> 漫步</span>
+      <span class="sep">·</span>
+      <span><kbd>E</kbd> / <kbd>空格</kbd> 或 <b>点击目标</b> 交互</span>
+      <span id="buff-pill" class="buff-pill hidden"></span>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <!-- Editorial Poster Title Screen (No AI PPT centered box!) -->
+    <section id="title-screen" class="overlay-screen">
+      <div class="title-poster-shell">
+        <div class="title-editorial-left">
+          <div class="title-kicker">URBAN MEDICAL DRAMA &amp; PIXEL RPG · v1.5</div>
+          <h1 class="game-title">白大褂与<br/>霓虹街</h1>
+          <div class="title-rule"></div>
+          <p class="title-desc">
+            在冷白无影灯下凭临床推理与死神博弈，<br/>
+            脱下白大褂后走进清晨与深夜的市井烟火。<br/>
+            一线三甲高年资住院医的完整七日周排班与无尽执业生涯。
+          </p>
+
+          <div class="title-chapters">
+            <div class="chap-row"><span class="chap-num">D1–D3</span><b>心内与过敏线</b><span>双床盲盒抢救 · 全天补休 · 门诊侦探与病房</span></div>
+            <div class="chap-row"><span class="chap-num">D4–D6</span><b>卒中与代谢线</b><span>头颅CT溶栓红线 vs 低血糖伪卒中 · 高难伪装门诊</span></div>
+            <div class="chap-row"><span class="chap-num">D7+</span><b>周日休假与成长</b><span>临床技能树 · 公寓软装 · 周总评与无尽循环</span></div>
+          </div>
+
+          <div class="title-actions">
+            <button id="btn-continue-save" class="btn-warm btn-lg hidden">继续上次存档</button>
+            <button id="btn-start-game" class="btn-primary btn-lg">穿上白大褂 · 开始七日值班</button>
+            <button id="btn-start-random" class="btn-warm btn-lg">随机夜班盲盒（8大急症池）</button>
+            <button id="btn-start-dissection" class="btn-danger btn-lg">红线挑战 · 主动脉夹层 vs 心梗</button>
+            <button id="btn-reset-save" class="btn-paper-ghost btn-sm hidden" style="color:#d6c8b4;">清空本地存档</button>
+          </div>
+          <div class="title-note">支持浏览器本地存档 · 键鼠皆可畅玩 · 建议佩戴耳机体验动态场景音景</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dual-Bed ER Workstation: Physical Analog Monitor + Archival Paper Medical Chart -->
+    <section id="er-modal" class="modal-backdrop hidden">
+      <div class="er-workstation paper-theme">
+        <div class="chart-topbar">
+          <div class="er-header-left">
+            <span class="hospital-stamp">市一院急诊病历</span>
+            <div id="er-bed-tabs" class="er-bed-tabs"></div>
+            <span class="slowmo-badge">临床专注减速 15%</span>
+          </div>
+          <div class="er-header-right">
+            <button id="btn-er-handbook" class="btn-paper btn-sm">急诊鉴别速查卡</button>
+            <button id="btn-er-close" class="btn-paper-ghost btn-sm">返回抢救室 [ESC]</button>
+          </div>
+        </div>
+
+        <div class="er-body">
+          <!-- Left: Physical Matte Bedside Monitor Hardware -->
+          <div class="er-col monitor-hardware">
+            <div class="hardware-head">
+              <div class="hardware-brand">
+                <span class="led-dot"></span>
+                <span>MIND-PRO 8000 床旁监护</span>
+              </div>
+              <span id="monitor-alarm-badge" class="alarm-badge normal">监护中</span>
+            </div>
+
+            <div class="monitor-screen">
+              <canvas id="ecg-canvas" width="320" height="128"></canvas>
+              <div class="vitals-grid">
+                <div class="vital-card hr">
+                  <div class="vital-head"><span>HR 心率</span><span>bpm</span></div>
+                  <div class="vital-value" id="v-hr">108</div>
+                </div>
+                <div class="vital-card bp">
+                  <div class="vital-head"><span>NIBP 血压</span><span>mmHg</span></div>
+                  <div class="vital-value" id="v-bp">92/60</div>
+                </div>
+                <div class="vital-card spo2">
+                  <div class="vital-head"><span>SpO₂ 血氧</span><span>%</span></div>
+                  <div class="vital-value" id="v-spo2">92</div>
+                </div>
+                <div class="vital-card rr">
+                  <div class="vital-head"><span>RR 呼吸</span><span>/min</span></div>
+                  <div class="vital-value" id="v-rr">25</div>
+                </div>
+              </div>
+              <div class="consciousness-row">
+                <span>意识：</span>
+                <strong id="v-conscious">清醒，极度烦躁大汗</strong>
+              </div>
+              <div class="stability-wrap">
+                <div class="stability-head">
+                  <span>循环与生命稳定度</span>
+                  <span id="v-stability-pct">78%</span>
+                </div>
+                <div class="stability-bar">
+                  <div class="stability-fill" id="v-stability-fill" style="width: 78%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live 16-bit Pixel Clinical Visualizer (Reagents, cTnI Cassette, CT/CTA Film, Syringe, Patient FX) -->
+            <div class="er-visual-stage">
+              <div class="vis-head">
+                <span>临床操作与试剂视窗</span>
+                <span id="er-visual-badge" class="vis-badge">床旁实时观察</span>
+              </div>
+              <canvas id="er-visual-canvas" width="160" height="68"></canvas>
+              <div id="er-visual-caption" class="vis-caption">点击查体、检验或用药，此处将实时呈现像素试剂、影像与操作动画</div>
+            </div>
+
+            <!-- Crisis Alert Box -->
+            <div id="crisis-alert-box" class="crisis-alert hidden">
+              <div class="crisis-title" id="crisis-alert-title">危急值：室颤 / 突发心搏骤停</div>
+              <div class="crisis-desc" id="crisis-alert-desc">必须立即实施 200J 非同步电除颤！</div>
+              <button id="btn-launch-crisis" class="btn-danger btn-pulse">立即非同步电除颤（200J）</button>
+            </div>
+          </div>
+
+          <!-- Center: Archival Paper EMR Chart + Patient Differential Diagnosis Stamp -->
+          <div class="er-col paper-sheet">
+            <div class="paper-sec-head">
+              <span id="er-patient-title" class="paper-patient-title">陈建国（男，54岁）· 主诉待查</span>
+              <span class="emr-tag" id="emr-dx-status">诊断未锁定</span>
+            </div>
+
+            <!-- 30-Second Non-Intrusive First-Shift Clinical Onboarding Bar -->
+            <div id="er-onboarding-bar" class="onboarding-bar hidden">
+              <span class="onb-step active" id="onb-s1">① 床旁亲手查体</span>
+              <span class="onb-arrow">→</span>
+              <span class="onb-step" id="onb-s2">② 锁定初步诊断</span>
+              <span class="onb-arrow">→</span>
+              <span class="onb-step" id="onb-s3">③ 对因用药与专科转归</span>
+            </div>
+
+            <div class="emr-card">
+              <div class="emr-patient-row">
+                <div id="er-portrait-slot" class="mini-portrait"></div>
+                <div class="emr-quote">
+                  <div class="emr-quote-label">首诊原始主诉</div>
+                  <p id="er-chief-complaint"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 1: Hands-on Bedside Physical Exam Tool Strip -->
+            <div class="bedside-exam-panel">
+              <div class="bedside-exam-head">
+                <span>第一步：床旁亲手查体（先听、先看、先量，再定诊开药）</span>
+                <span class="dx-stamp-sub" id="er-exam-progress">0 / 4</span>
+              </div>
+              <div id="er-bedside-exams" class="bedside-exam-grid"></div>
+            </div>
+
+            <!-- Player Active Differential Diagnosis Stamp Bar -->
+            <div class="dx-stamp-panel">
+              <div class="dx-stamp-head">
+                <span>自主锁定初步诊断（请结合客观检查判断）</span>
+                <span class="dx-stamp-sub" id="dx-locked-label">未签章</span>
+              </div>
+              <div id="er-dx-buttons" class="er-dx-grid"></div>
+            </div>
+
+            <div class="emr-section">
+              <div class="emr-sec-title">已获取客观体征与检验线索</div>
+              <div id="emr-clues-list" class="clues-list"></div>
+            </div>
+
+            <div id="ecg-report-box" class="ecg-report-box hidden">
+              <div class="ecg-report-head">
+                <span>12 导联心电图报告单</span>
+                <span class="abnormal-tag">危急值</span>
+              </div>
+              <canvas id="ecg-12lead-canvas" width="320" height="68"></canvas>
+              <div class="ecg-report-text">
+                <b>V1–V4 导联 ST 段弓背向上抬高 0.4 mV</b>，提示急性前壁心肌损伤/梗死波形。
+              </div>
+            </div>
+
+            <div class="emr-section log-section">
+              <div class="emr-sec-title">病程处置记录</div>
+              <div id="emr-log-list" class="clinical-log"></div>
+            </div>
+          </div>
+
+          <!-- Right: Universal Shared Clinical Toolkit & Pharmacy (Same across ALL beds!) -->
+          <div class="er-col paper-sheet orders-col">
+            <div class="paper-sec-head">
+              <span>急诊通用临床工具箱与药柜</span>
+              <span class="orders-hint">慎防跨病种误用</span>
+            </div>
+            <div id="orders-container" class="orders-container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Defibrillation Modal (Analog Clinical Hardware) -->
+    <section id="defib-modal" class="modal-backdrop hidden">
+      <div class="defib-card">
+        <div class="crisis-pill">CODE BLUE · 非同步电除颤</div>
+        <h2>双相波除颤仪（200 J）</h2>
+        <p class="defib-sub">按标准 ACLS 流程执行：<b>① 充电至 200J → ② 口令清场确认 → ③ 立即放电</b></p>
+        <canvas id="defib-ecg-canvas" width="460" height="76"></canvas>
+
+        <div class="defib-steps">
+          <div class="defib-step-row">
+            <span class="step-badge" id="defib-s1-badge">步骤 1</span>
+            <div class="defib-charge-wrap">
+              <div class="defib-charge-bar"><div id="defib-charge-fill" class="defib-charge-fill" style="width: 0%"></div></div>
+              <span id="defib-charge-label">待充电 (0 / 200 J)</span>
+            </div>
+            <button id="btn-defib-charge" class="btn-warm btn-sm">充电 200J</button>
+          </div>
+
+          <div class="defib-step-row">
+            <span class="step-badge" id="defib-s2-badge">步骤 2</span>
+            <span class="defib-step-text">确认电极板贴合，高声确认“所有人离开病床”</span>
+            <button id="btn-defib-clear" class="btn-secondary btn-sm" disabled>全员清场确认</button>
+          </div>
+        </div>
+
+        <button id="btn-defib-shock" class="btn-danger btn-cpr-action" disabled>
+          立即非同步放电除颤 [200 J]
+        </button>
+      </div>
+    </section>
+
+    <!-- CPR Rhythm Mini-Game Modal -->
+    <section id="cpr-modal" class="modal-backdrop hidden">
+      <div class="cpr-card">
+        <div class="crisis-pill">CODE BLUE · 除颤后无缝 CPR</div>
+        <h2>紧急胸外按压（CPR）</h2>
+        <p>跟随 <b>100–120 次/分</b> 节律，在光标进入绿色最佳区时按下 <kbd>空格键</kbd> 或点击按钮</p>
+        <canvas id="cpr-ecg-canvas" width="460" height="80"></canvas>
+
+        <div class="cpr-track-wrap">
+          <div class="cpr-track">
+            <div class="cpr-zone-ok"></div>
+            <div class="cpr-zone-perfect"></div>
+            <div class="cpr-cursor" id="cpr-cursor"></div>
+          </div>
+          <div class="cpr-feedback" id="cpr-feedback">准备按压——保持稳定节律</div>
+        </div>
+
+        <div class="cpr-stats">
+          <div class="cpr-stat-box">
+            <span>有效按压进度（目标 ROSC）</span>
+            <div class="cpr-progress-bar"><div class="cpr-progress-fill" id="cpr-rosc-fill" style="width: 0%"></div></div>
+            <strong id="cpr-rosc-text">0 / 8 次有效按压</strong>
+          </div>
+          <div class="cpr-timer-box">
+            <span>黄金窗口</span>
+            <strong id="cpr-timer">22.0s</strong>
+          </div>
+        </div>
+
+        <button id="btn-cpr-press" class="btn-danger btn-cpr-action">实施胸外按压 [SPACE]</button>
+      </div>
+    </section>
+
+    <!-- Outpatient "问诊侦探" Modal (Warm Paper Folder) -->
+    <section id="clinic-modal" class="modal-backdrop hidden">
+      <div class="clinic-workstation paper-theme">
+        <div class="chart-topbar">
+          <div class="er-header-left">
+            <span class="clinic-stamp">综合门诊病历夹</span>
+            <span class="paper-patient-title" id="clinic-patient-title">林秀兰（女，62岁）</span>
+          </div>
+          <div class="er-header-right">
+            <button id="btn-clinic-handbook" class="btn-paper btn-sm">临床速查卡</button>
+            <button id="btn-clinic-close" class="btn-paper-ghost btn-sm">暂离诊桌 [ESC]</button>
+          </div>
+        </div>
+
+        <div class="clinic-body">
+          <div class="er-col paper-sheet">
+            <div class="clinic-profile-card">
+              <div id="clinic-portrait-slot" class="clinic-portrait"></div>
+              <div class="clinic-trust-wrap">
+                <div class="clinic-trust-head">
+                  <span>医患信任度</span>
+                  <strong id="clinic-trust-val">45 / 100</strong>
+                </div>
+                <div class="stat-bar paper-bar" style="width: 100%; height: 9px;">
+                  <div class="stat-fill stamina" id="clinic-trust-bar" style="width: 45%"></div>
+                </div>
+                <div class="clinic-trust-hint" id="clinic-trust-hint">温和共情提升信任，可撬出患者隐瞒的关键病史</div>
+              </div>
+            </div>
+
+            <!-- Clinic 16-bit Pixel Evidence Magnifier Stage -->
+            <div class="er-visual-stage" style="margin-top:8px;">
+              <div class="vis-head">
+                <span>桌面物证像素放大镜</span>
+                <span id="clinic-visual-badge" class="vis-badge">物证放大镜</span>
+              </div>
+              <canvas id="clinic-visual-canvas" width="160" height="68"></canvas>
+              <div id="clinic-visual-caption" class="vis-caption">点击中栏桌面物证，此处将呈现 16-bit 像素特写检验图</div>
+            </div>
+
+            <div class="emr-sec-title" style="margin-top: 10px;">已挖掘临床与生活线索</div>
+            <div id="clinic-clues-list" class="clues-list" style="flex: 1; max-height: none;"></div>
+          </div>
+
+          <div class="er-col paper-sheet">
+            <div class="paper-sec-head">
+              <span>桌面物证翻查与门诊问诊</span>
+              <span class="emr-tag" id="clinic-progress-tag">已采集 0 条线索</span>
+            </div>
+            <div class="emr-sec-title" style="margin-bottom: 5px;">患者带来的桌面物证（点击翻看隐藏细节！）</div>
+            <div id="clinic-evidence-list" class="clinic-evidence-grid"></div>
+            <div id="clinic-chat-log" class="clinic-chat-log"></div>
+            <div class="emr-sec-title" style="margin-top: 8px;">问诊策略与门诊快检</div>
+            <div id="clinic-questions-list" class="clinic-questions-list"></div>
+          </div>
+
+          <div class="er-col paper-sheet">
+            <div class="paper-sec-head">
+              <span>鉴别诊断与手写处方签章</span>
+              <span class="orders-hint">选诊断 + 勾处方 + 盖私章</span>
+            </div>
+            <p class="clinic-dx-intro">第一步：先选中你的门诊诊断；第二步：在下方纸质处方笺勾选正确医嘱并加盖医师私章：</p>
+            <div id="clinic-dx-list" class="clinic-dx-list"></div>
+            <div id="clinic-rx-sheet" class="rx-sheet">
+              <div class="rx-head">
+                <span>℞ 市一院门诊处方笺</span>
+                <span id="rx-selected-dx" style="font-size:11px;color:#7a6f62;">请先点选上方诊断</span>
+              </div>
+              <div id="clinic-rx-list" class="rx-list"></div>
+              <button id="btn-clinic-stamp" class="btn-primary btn-sm" style="width:100%;" disabled>加盖医师私章 · 签发处方</button>
+            </div>
+            <div id="clinic-result-box" class="clinic-result-box hidden"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ward Rounds Workstation Modal (v1.2: Recovery Trends + Maintenance Orders + Human Dilemma) -->
+    <section id="ward-modal" class="modal-backdrop hidden">
+      <div class="clinic-workstation paper-theme">
+        <div class="chart-topbar">
+          <div class="er-header-left">
+            <span class="clinic-stamp" id="ward-dept-stamp">心内科住院部 · 12 号病床</span>
+            <span class="paper-patient-title" id="ward-patient-title">陈建国（老陈）</span>
+          </div>
+          <div class="er-header-right">
+            <button id="btn-ward-close" class="btn-paper-ghost btn-sm">暂离病床 [ESC]</button>
+          </div>
+        </div>
+
+        <div class="clinic-body">
+          <!-- Left: Hi-Bit Portrait + Post-Acute Recovery Trend Bars -->
+          <div class="er-col paper-sheet">
+            <div class="clinic-profile-card">
+              <div id="ward-portrait-slot" class="clinic-portrait"></div>
+              <div class="clinic-trust-wrap">
+                <strong id="ward-meta-name" style="font-size:13px;">陈建国（老陈）</strong>
+                <div id="ward-meta-desc" style="font-size:11.5px;color:#5c5044;line-height:1.45;">急性前壁心梗急诊 PCI 术后第 2 日</div>
+              </div>
+            </div>
+            <div class="emr-sec-title" style="margin-top:12px;">次日复查指标与恢复趋势</div>
+            <div id="ward-trends-list" class="ward-trends-list"></div>
+          </div>
+
+          <!-- Center: Post-Acute Maintenance Orders & Discharge Assessment -->
+          <div class="er-col paper-sheet">
+            <div class="paper-sec-head">
+              <span>住院阶段医嘱调整</span>
+              <span class="orders-hint">慎防过早停药陷阱</span>
+            </div>
+            <p class="clinic-dx-intro">结合左侧次日复查趋势，为患者勾选规范的后续维持治疗与随访方案：</p>
+            <div id="ward-orders-list" class="rx-sheet" style="flex:1;"></div>
+          </div>
+
+          <!-- Right: Real Bedside Human Communication Dilemma & Stamp -->
+          <div class="er-col paper-sheet">
+            <div class="paper-sec-head">
+              <span>床旁医患沟通抉择</span>
+              <span class="orders-hint">影响康复依从性与结局</span>
+            </div>
+            <div id="ward-dilemma-prompt" class="emr-card" style="padding:11px;font-size:12.5px;line-height:1.6;"></div>
+            <div id="ward-dilemma-choices" class="clinic-dx-list" style="margin-top:8px;"></div>
+            <button id="btn-ward-submit" class="btn-primary btn-sm" style="margin-top:10px;width:100%;" disabled>签发查房记录并加盖医师章</button>
+            <div id="ward-result-box" class="clinic-result-box hidden"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Street Emergency: Heimlich Maneuver Modal -->
+    <section id="heimlich-modal" class="modal-backdrop hidden">
+      <div class="heimlich-card">
+        <div class="crisis-pill">街头院前急救 · 黄金 4 分钟</div>
+        <h2>气道异物完全梗阻（海姆立克征）</h2>
+        <div class="heimlich-victim-row">
+          <div id="heimlich-portrait-slot" class="mini-portrait"></div>
+          <p class="heimlich-desc">
+            外卖小哥<b>阿杰</b>双手呈“V”字紧扼咽喉、完全发不出声音、面色发绀！路人端着水杯正想给他灌水顺下去——<b>立即做出专业判断：</b>
+          </p>
+        </div>
+
+        <div id="heimlich-stage-1" class="heimlich-choices">
+          <button class="choice-btn heimlich-opt" data-opt="water">赶紧让他猛灌两大口温水，把卡住的食物冲下去</button>
+          <button class="choice-btn heimlich-opt" data-opt="finger">直接把手指伸进他嗓子深处盲目抠挖</button>
+          <button class="choice-btn heimlich-opt" data-opt="heimlich">立即制止灌水！绕至身后握拳顶住脐上两横指实施【海姆立克腹部冲击法】</button>
+        </div>
+
+        <div id="heimlich-stage-2" class="heimlich-stage-2 hidden">
+          <div class="heimlich-tip">决策正确！连续向<b>内上方</b>有力冲击腹部，利用肺内残余气流将异物冲出！</div>
+          <div class="cpr-stats" style="margin-top: 12px;">
+            <div class="cpr-stat-box">
+              <span>气道异物排出进度</span>
+              <div class="cpr-progress-bar"><div class="cpr-progress-fill" id="heimlich-fill" style="width: 0%"></div></div>
+              <strong id="heimlich-count">0 / 5 次有效腹部冲击</strong>
+            </div>
+            <div class="cpr-timer-box">
+              <span>缺氧倒计时</span>
+              <strong id="heimlich-timer">15.0s</strong>
+            </div>
+          </div>
+          <button id="btn-heimlich-thrust" class="btn-danger btn-cpr-action btn-pulse">向内上方冲击腹部 [SPACE]</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Pixel Thoracentesis Landmark Mini-Game Modal -->
+    <section id="thoracentesis-modal" class="modal-backdrop hidden">
+      <div class="defib-card">
+        <div class="crisis-pill">急诊有创实操 · 张力性气胸减压</div>
+        <h2>胸腔穿刺排气减压定位</h2>
+        <p class="defib-sub">左侧胸腔高压气体正压迫纵隔与心脏！请选准<b>标准安全穿刺解剖标志</b>实施粗针减压：</p>
+        <canvas id="thoracentesis-canvas" width="240" height="132" style="width:100%;height:190px;image-rendering:pixelated;border:3px solid #1d1726;margin-bottom:12px;"></canvas>
+        <div id="thoracentesis-feedback" class="cpr-feedback" style="margin-bottom:10px;">请选择正确穿刺点（警惕心脏与健侧肺误伤！）</div>
+        <div id="thoracentesis-choices" class="heimlich-choices">
+          <button class="choice-btn thora-opt" data-site="left_2nd">A. 患者左侧（患侧）· 锁骨中线第 2 肋间（标准减压位）</button>
+          <button class="choice-btn thora-opt" data-site="right_2nd">B. 患者右侧（健侧）· 锁骨中线第 2 肋间</button>
+          <button class="choice-btn thora-opt" data-site="heart_4th">C. 胸骨正中偏左 · 第 4 肋间（心前区）</button>
+          <button class="choice-btn thora-opt" data-site="liver_6th">D. 患者右侧 · 第 6 肋间下缘（近膈肌肝脏区）</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Resident Journal Modal (《住院医执业手记》) -->
+    <section id="journal-modal" class="modal-backdrop hidden">
+      <div class="handbook-card paper-theme">
+        <div class="modal-head paper-head">
+          <div>
+            <h2>住院医执业手记</h2>
+            <p class="modal-sub">记录你在市一院抢救室、门诊与霓虹街区的每一段成长、抉择与人间烟火</p>
+          </div>
+          <button id="btn-journal-close" class="btn-paper-ghost btn-sm">合上手记 [ESC]</button>
+        </div>
+        <div id="journal-list" class="journal-list"></div>
+      </div>
+    </section>
+
+    <!-- Random Clinical & Urban Event Modal -->
+    <section id="random-event-modal" class="modal-backdrop hidden">
+      <div class="outcome-card paper-theme event-card">
+        <div class="outcome-badge warm" id="event-kicker">随机突发事件</div>
+        <div class="emr-patient-row" style="margin-bottom:12px;">
+          <div id="event-portrait-slot" class="mini-portrait"></div>
+          <div>
+            <h2 id="event-title" style="font-size:20px;margin-bottom:6px;">突发事件</h2>
+            <p id="event-desc" style="font-size:13px;line-height:1.65;color:#3d352d;"></p>
+          </div>
+        </div>
+        <div id="event-choices" class="clinic-dx-list"></div>
+        <div id="event-result" class="clinic-result-box hidden"></div>
+      </div>
+    </section>
+
+    <!-- Resident Clinical Skill Tree Modal (v0.6) -->
+    <section id="skills-modal" class="modal-backdrop hidden">
+      <div class="shop-card paper-theme">
+        <div class="modal-head paper-head">
+          <div>
+            <h2>住院医临床成长技能树</h2>
+            <p class="modal-sub" id="skills-xp-summary">当前可用临床经验：20 XP · 每场急诊抢救与精准门诊均可获得经验</p>
+          </div>
+          <button id="btn-skills-close" class="btn-paper-ghost btn-sm">关闭 [ESC]</button>
+        </div>
+        <div class="shop-body">
+          <div id="skills-list" class="shop-items-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pocket Clinical Handbook Modal (Archival Paper Reference Card) -->
+    <section id="handbook-modal" class="modal-backdrop hidden">
+      <div class="handbook-card paper-theme">
+        <div class="modal-head paper-head">
+          <div>
+            <h2>临床鉴别与急诊药柜速查卡</h2>
+            <p class="modal-sub">一线三甲急诊口袋参考 · 供非医学背景玩家快速理解病理与禁忌逻辑</p>
+          </div>
+          <button id="btn-handbook-close" class="btn-paper-ghost btn-sm">合上手册 [ESC]</button>
+        </div>
+        <div id="handbook-tabs" class="handbook-tabs"></div>
+        <div id="handbook-content" class="handbook-content"></div>
+      </div>
+    </section>
+
+    <!-- Dialogue Overlay (Cinematic Espresso Film Letterbox + HD Portrait) -->
+    <section id="dialogue-overlay" class="dialogue-backdrop hidden">
+      <div class="dialogue-shell">
+        <div class="dialogue-portrait-area" id="dialogue-portrait"></div>
+        <div class="dialogue-box">
+          <div class="dialogue-meta">
+            <span class="speaker-name" id="dialogue-speaker">老周</span>
+            <span class="speaker-role" id="dialogue-role">深夜面馆老板</span>
+          </div>
+          <div class="dialogue-text" id="dialogue-text"></div>
+          <div class="dialogue-choices" id="dialogue-choices"></div>
+          <div class="dialogue-next-hint hidden" id="dialogue-next-hint">点击对话或按 [空格] 继续 ▼</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shop / Apartment Modal (Warm Cream Editorial Menu Card) -->
+    <section id="shop-modal" class="modal-backdrop hidden">
+      <div class="shop-card paper-theme">
+        <div class="modal-head paper-head">
+          <div>
+            <h2 id="shop-title">老周深夜面馆</h2>
+            <p class="modal-sub" id="shop-subtitle"></p>
+          </div>
+          <button id="btn-shop-close" class="btn-paper-ghost btn-sm">离开 [ESC]</button>
+        </div>
+        <div class="shop-body">
+          <div class="shop-keeper-row">
+            <div id="shop-keeper-portrait" class="mini-portrait"></div>
+            <div class="shop-keeper-quote" id="shop-keeper-quote"></div>
+          </div>
+          <div id="shop-items-list" class="shop-items-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Outcome / Debrief / Ending Modal (Archival Summary Sheet) -->
+    <section id="outcome-modal" class="modal-backdrop hidden">
+      <div class="outcome-card paper-theme">
+        <div class="outcome-badge" id="outcome-badge">病例复盘</div>
+        <h2 id="outcome-title"></h2>
+        <p class="outcome-subtitle" id="outcome-subtitle"></p>
+        <div id="outcome-metrics" class="outcome-metrics"></div>
+        <div id="outcome-notes" class="outcome-notes"></div>
+        <div id="outcome-actions" class="outcome-actions"></div>
+      </div>
+    </section>
+
+    <!-- Film Transition Curtain -->
+    <section id="transition-curtain" class="transition-curtain hidden">
+      <div class="curtain-inner">
+        <div class="curtain-day" id="curtain-day">DAY 2</div>
+        <div class="curtain-title" id="curtain-title"></div>
+        <div class="curtain-sub" id="curtain-sub"></div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
